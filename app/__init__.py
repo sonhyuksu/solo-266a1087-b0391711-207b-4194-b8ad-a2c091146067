@@ -134,11 +134,27 @@ def create_app(config: dict | None = None) -> Flask:
 
     @app.route("/holes/<int:hole_id>/recompute", methods=["POST"])
     def do_recompute(hole_id: int):
+        raw_seq = request.form.get("base_seq", "").strip()
         try:
-            vid = recompute(hole_id)
-            flash(f"已基于当前化验重算并生成新版本 #{vid}", "ok")
+            base_seq = int(raw_seq) if raw_seq != "" else None
+        except ValueError:
+            flash("提交的生效版号无效，请刷新页面后重试", "err")
+            return redirect(url_for("hole_detail", hole_id=hole_id))
+        try:
+            result = recompute(hole_id, base_seq=base_seq)
         except ServiceError as exc:
             flash(f"重算失败：{exc}", "err")
+            return redirect(url_for("hole_detail", hole_id=hole_id))
+        if result.status == "succeeded":
+            verb = "复用已有核算结果，当前生效" if result.reused else "已基于当前化验重算并生成"
+            flash(f"{verb}新版本 #{result.version_id}", "ok")
+        elif result.status == "stale":
+            # 化验已换版或统计段已变化：结果已放弃，要求刷新。
+            flash(result.message, "warn")
+        elif result.status == "pending":
+            flash(result.message, "warn")
+        else:
+            flash(f"重算失败，旧底表仍有效：{result.message}", "err")
         return redirect(url_for("hole_detail", hole_id=hole_id))
 
     # ------------------------------------------------------------ 下载

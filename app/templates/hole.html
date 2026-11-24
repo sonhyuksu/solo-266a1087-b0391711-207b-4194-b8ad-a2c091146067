@@ -13,7 +13,12 @@
       </div>
     </form>
     <form method="post" action="{{ url_for('do_recompute', hole_id=hole.id) }}" style="flex:1; align-self:flex-end;">
-      <button type="submit" class="secondary">用当前化验重算</button>
+      {% if version %}
+      <input type="hidden" name="base_seq" value="{{ version.seq }}">
+      <button type="submit" class="secondary" title="按页面显示的生效版号 #{{ version.seq }} 提交，同版并发只核算一次">用当前化验重算（生效版 #{{ version.seq }}）</button>
+      {% else %}
+      <button type="submit" class="secondary" disabled title="请先上传化验 CSV">用当前化验重算</button>
+      {% endif %}
     </form>
     <div style="flex:1; align-self:flex-end;">
       <a class="btn secondary" href="{{ url_for('supply_csv', hole_id=hole.id) }}">下载当前生效底表 CSV</a>
@@ -21,6 +26,7 @@
   </div>
   <p class="muted" style="margin-bottom:0;">
     换交与重算在单事务内完成：化验、核查结果、底表快照一同生效；失败则整体回滚，仍可下载上次生效底表。
+    重算请求携带页面生效版号：同孔同版的并发请求即使落到不同进程也只核算一次、返回同一新版；核算期间可照常换交与下载底表。
     {% if version %}当前生效版本：#{{ version.seq }}（{{ version.created_at }}）{% else %}尚无生效版本。{% endif %}
   </p>
 </div>
